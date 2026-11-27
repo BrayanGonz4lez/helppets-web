@@ -1,60 +1,95 @@
 <?php
 session_start();
 
-require_once __DIR__ . '/conexion_bd.php';
-
-$documento = trim($_POST['documento'] ?? '');
-$contrasena = $_POST['password'] ?? '';
 $mensaje = '';
-$codigoEstado = 400;
+$codigoEstado = 405;
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $documento === '' || $contrasena === '') {
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
+    $mensaje = 'Envía el formulario de inicio de sesión para continuar.';
+} elseif (
+    !isset($_POST['documento'], $_POST['password'])
+    || !is_string($_POST['documento'])
+    || !is_string($_POST['password'])
+    || trim($_POST['documento']) === ''
+    || $_POST['password'] === ''
+) {
+    $codigoEstado = 400;
     $mensaje = 'Ingresa tu documento y contraseña para iniciar sesión.';
 } else {
-    $consulta = $conexion->prepare(
-        'SELECT u.id_usuario, u.contrasena, r.nombre_rol,
-                (c.idCliente IS NOT NULL) AS es_cliente
-         FROM usuario u
-         LEFT JOIN rol r ON r.id_rol = u.rol_id_rol
-         LEFT JOIN cliente c ON c.usuario_id_usuario = u.id_usuario
-         WHERE TRIM(u.documento) = ?
-         LIMIT 1'
-    );
-    $consulta->bind_param('s', $documento);
-    $consulta->execute();
-    $resultado = $consulta->get_result();
-    $usuario = $resultado->fetch_assoc();
-    $consulta->close();
+    $documento = trim($_POST['documento']);
+    $contrasena = $_POST['password'];
+    $codigoEstado = 401;
+    $mensaje = 'El documento o la contraseña no son correctos.';
 
-    if (!$usuario) {
-        $codigoEstado = 404;
-        $mensaje = 'No encontramos ese documento en la base veterinaria. Verifica que XAMPP use la base correcta; si no tienes cuenta, regístrate.';
-    } elseif (
-        !password_verify($contrasena, $usuario['contrasena'])
-        && !hash_equals((string) $usuario['contrasena'], $contrasena)
-    ) {
-        $codigoEstado = 401;
-        $mensaje = 'La contraseña no es correcta. Verifícala e inténtalo de nuevo.';
-    } else {
-        session_regenerate_id(true);
-        $_SESSION['id_usuario'] = (int) $usuario['id_usuario'];
-        $nombreRol = trim((string) $usuario['nombre_rol']);
-        $esCliente = (bool) $usuario['es_cliente']
-            || strcasecmp($nombreRol, 'Cliente') === 0;
-        $_SESSION['rol'] = $esCliente ? 'Cliente' : $nombreRol;
+    try {
+        mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+        require_once __DIR__ . '/conexion_bd.php';
 
-        if ($esCliente) {
-            header('Location: panel_cliente.php');
-            exit;
+        $consulta = $conexion->prepare(
+            'SELECT u.id_usuario, u.contrasena, r.nombre_rol,
+                    (c.idCliente IS NOT NULL) AS es_cliente
+             FROM usuario u
+             LEFT JOIN rol r ON r.id_rol = u.rol_id_rol
+             LEFT JOIN cliente c ON c.usuario_id_usuario = u.id_usuario
+             WHERE TRIM(u.documento) = ?
+             LIMIT 1'
+        );
+        $consulta->bind_param('s', $documento);
+        $consulta->execute();
+        $usuario = $consulta->get_result()->fetch_assoc();
+        $consulta->close();
+
+        if ($usuario) {
+            $contrasenaGuardada = (string) $usuario['contrasena'];
+            $contrasenaValida = password_verify($contrasena, $contrasenaGuardada);
+            $contrasenaSinHash = !$contrasenaValida
+                && hash_equals($contrasenaGuardada, $contrasena);
+
+            if ($contrasenaValida || $contrasenaSinHash) {
+                if (
+                    $contrasenaSinHash
+                    || password_needs_rehash($contrasenaGuardada, PASSWORD_DEFAULT)
+                ) {
+                    $nuevoHash = password_hash($contrasena, PASSWORD_DEFAULT);
+                    $actualizarContrasena = $conexion->prepare(
+                        'UPDATE usuario SET contrasena = ? WHERE id_usuario = ?'
+                    );
+                    $idUsuario = (int) $usuario['id_usuario'];
+                    $actualizarContrasena->bind_param('si', $nuevoHash, $idUsuario);
+                    $actualizarContrasena->execute();
+                    $actualizarContrasena->close();
+                }
+
+                $nombreRol = trim((string) ($usuario['nombre_rol'] ?? ''));
+                $esCliente = (bool) $usuario['es_cliente']
+                    || strcasecmp($nombreRol, 'Cliente') === 0;
+
+                if (
+                    $esCliente
+                    || strcasecmp($nombreRol, 'Administrador') === 0
+                ) {
+                    session_regenerate_id(true);
+                    $_SESSION['id_usuario'] = (int) $usuario['id_usuario'];
+                    $_SESSION['rol'] = $esCliente ? 'Cliente' : $nombreRol;
+
+                    if ($esCliente) {
+                        header('Location: panel_cliente.php');
+                        exit;
+                    }
+
+                    header('Location: ../visual_html/panel_administrador.html');
+                    exit;
+                }
+
+                $codigoEstado = 403;
+                $mensaje = 'Tu cuenta no tiene un panel disponible en este momento.';
+            }
         }
-
-        if (strcasecmp($nombreRol, 'Administrador') === 0) {
-            header('Location: ../visual_html/panel_administrador.html');
-            exit;
-        }
-
-        $codigoEstado = 403;
-        $mensaje = 'Tu cuenta no tiene un panel disponible en este momento.';
+    } catch (mysqli_sql_exception $error) {
+        error_log('Error al iniciar sesión: ' . $error->getMessage());
+        $codigoEstado = 500;
+        $mensaje = 'No se pudo completar el inicio de sesión. Inténtalo más tarde.';
     }
 }
 
