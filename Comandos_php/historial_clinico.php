@@ -69,7 +69,7 @@ $stmt->close();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HelpPets - Historial Clínico</title>
-    <link rel="stylesheet" href="estilos/historial_clinico.css">
+    <link rel="stylesheet" href="../estilos/historial_clinico.css">
 </head>
 <body class="bg-pattern">
 

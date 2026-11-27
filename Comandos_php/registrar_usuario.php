@@ -13,7 +13,7 @@ function mostrarResultadoRegistro(string $mensaje, bool $exitoso = false, int $c
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title><?= htmlspecialchars($titulo, ENT_QUOTES, 'UTF-8') ?> - Help Pets</title>
-        <link rel="stylesheet" href="estilos/registro.css">
+        <link rel="stylesheet" href="../estilos/registro.css">
     </head>
     <body class="bg-pattern">
         <div class="web-page-container">
@@ -23,7 +23,7 @@ function mostrarResultadoRegistro(string $mensaje, bool $exitoso = false, int $c
             <main class="main-content">
                 <section class="form-card-container">
                     <h2 class="form-heading"><?= htmlspecialchars($mensaje, ENT_QUOTES, 'UTF-8') ?></h2>
-                    <a class="btn-submit" href="<?= $exitoso ? 'index.html' : 'registro.html' ?>">
+                    <a class="btn-submit" href="<?= $exitoso ? '../visual_html/index.html' : '../visual_html/registro.html' ?>">
                         <?= $exitoso ? 'Iniciar sesión' : 'Volver al registro' ?>
                     </a>
                 </section>
@@ -36,7 +36,7 @@ function mostrarResultadoRegistro(string $mensaje, bool $exitoso = false, int $c
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: registro.html');
+    header('Location: ../visual_html/registro.html');
     exit;
 }
 

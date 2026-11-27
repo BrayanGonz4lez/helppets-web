@@ -23,7 +23,7 @@ $stmt->bind_param("sssdsii", $nombre, $sexo, $descripcion, $peso, $datosExtra, $
 
 // 4. Ejecutar
 if ($stmt->execute()) {
-    header("Location: registro_mascota_exitoso.html");
+    header("Location: ../visual_html/registro_mascota_exitoso.html");
     exit;
 } else {
     echo "Error al registrar la mascota: " . $stmt->error;

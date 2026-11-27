@@ -49,7 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $documento === '' || $contrasena ==
         }
 
         if (strcasecmp($nombreRol, 'Administrador') === 0) {
-            header('Location: panel_administrador.html');
+            header('Location: ../visual_html/panel_administrador.html');
             exit;
         }
 
@@ -66,7 +66,7 @@ http_response_code($codigoEstado);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Problema al iniciar sesión - Help Pets</title>
-    <link rel="stylesheet" href="estilos/inicio_sesion.css">
+    <link rel="stylesheet" href="../estilos/inicio_sesion.css">
 </head>
 <body>
     <header class="header-banner">
@@ -80,8 +80,8 @@ http_response_code($codigoEstado);
                 <h2 class="card-title">No pudimos iniciar sesión</h2>
                 <p><?= htmlspecialchars($mensaje, ENT_QUOTES, 'UTF-8') ?></p>
                 <div class="links-group">
-                    <a href="index.html">Volver a intentar</a>
-                    <a href="registro.html">Registrarme</a>
+                    <a href="../visual_html/index.html">Volver a intentar</a>
+                    <a href="../visual_html/registro.html">Registrarme</a>
                 </div>
             </div>
         </section>
