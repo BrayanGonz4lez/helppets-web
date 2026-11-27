@@ -1,7 +1,4 @@
 <?php
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-require_once __DIR__ . '/conexion_bd.php';
-
 function mostrarResultadoRegistro(string $mensaje, bool $exitoso = false, int $codigoEstado = 400): never
 {
     http_response_code($codigoEstado);
@@ -40,12 +37,19 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$nombres = trim($_POST['nombres'] ?? '');
-$apellidos = trim($_POST['apellidos'] ?? '');
-$correo = trim($_POST['correo'] ?? '');
-$documento = trim($_POST['documento'] ?? '');
-$telefono = trim($_POST['telefono'] ?? '');
-$direccion = trim($_POST['direccion'] ?? '');
+function obtenerCampoTexto(string $nombreCampo): string
+{
+    $valor = $_POST[$nombreCampo] ?? '';
+
+    return is_string($valor) ? trim($valor) : '';
+}
+
+$nombres = obtenerCampoTexto('nombres');
+$apellidos = obtenerCampoTexto('apellidos');
+$correo = obtenerCampoTexto('correo');
+$documento = obtenerCampoTexto('documento');
+$telefono = obtenerCampoTexto('telefono');
+$direccion = obtenerCampoTexto('direccion');
 $contrasena = $_POST['contrasena'] ?? '';
 $confirmarContrasena = $_POST['confirmar_contrasena'] ?? '';
 
@@ -56,6 +60,8 @@ if (
     || $documento === ''
     || $telefono === ''
     || $direccion === ''
+    || !is_string($contrasena)
+    || !is_string($confirmarContrasena)
     || strlen($contrasena) < 8
 ) {
     mostrarResultadoRegistro('Completa todos los campos correctamente. La contraseña debe tener al menos 8 caracteres.');
@@ -75,19 +81,23 @@ if (
     mostrarResultadoRegistro('Uno o más campos superan la longitud permitida.');
 }
 
-$consultaRol = $conexion->prepare("SELECT id_rol FROM rol WHERE nombre_rol = 'Cliente' LIMIT 1");
-$consultaRol->execute();
-$rol = $consultaRol->get_result()->fetch_assoc();
-$consultaRol->close();
-
-if (!$rol) {
-    error_log('No existe el rol Cliente en la tabla rol.');
-    mostrarResultadoRegistro('El registro de clientes no está disponible en este momento.', false, 500);
-}
-
-$conexion->begin_transaction();
-
+$transaccionIniciada = false;
 try {
+    require_once __DIR__ . '/conexion_bd.php';
+
+    $consultaRol = $conexion->prepare("SELECT id_rol FROM rol WHERE nombre_rol = 'Cliente' LIMIT 1");
+    $consultaRol->execute();
+    $rol = $consultaRol->get_result()->fetch_assoc();
+    $consultaRol->close();
+
+    if (!$rol) {
+        error_log('No existe el rol Cliente en la tabla rol.');
+        mostrarResultadoRegistro('El registro de clientes no está disponible en este momento.', false, 500);
+    }
+
+    $conexion->begin_transaction();
+    $transaccionIniciada = true;
+
     $nombre = $nombres . ' ' . $apellidos;
     $hashContrasena = password_hash($contrasena, PASSWORD_DEFAULT);
     $rolId = (int) $rol['id_rol'];
@@ -116,8 +126,11 @@ try {
     $insertarCliente->close();
 
     $conexion->commit();
+    $transaccionIniciada = false;
 } catch (mysqli_sql_exception $error) {
-    $conexion->rollback();
+    if ($transaccionIniciada) {
+        $conexion->rollback();
+    }
 
     if ($error->getCode() === 1062) {
         mostrarResultadoRegistro('Ya existe una cuenta con ese documento o correo. Inicia sesión o verifica tus datos.', false, 409);

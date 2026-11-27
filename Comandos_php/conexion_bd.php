@@ -1,26 +1,11 @@
 <?php
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
-// Datos de conexión
-$servidor = "localhost";
-$usuario = "root";
-$password = "";
-$baseDatos = "veterinaria";
-
-// Crear conexión
 $conexion = new mysqli(
-    $servidor,
-    $usuario,
-    $password,
-    $baseDatos
+    'localhost',
+    'root',
+    '',
+    'veterinaria'
 );
 
-// Verificar conexión
-if ($conexion->connect_error) {
-    die("Error de conexión: " . $conexion->connect_error);
-}
-
-// Configurar caracteres
-$conexion->set_charset("utf8mb4");
-
-
-?>
+$conexion->set_charset('utf8mb4');

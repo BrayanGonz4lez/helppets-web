@@ -1,67 +1,99 @@
 <?php
-require "conexion_bd.php";
+session_start();
 
-// Temporal: con login, este número saldrá del usuario que inició sesión
-$idCliente = 1;
+if (
+    empty($_SESSION['id_usuario'])
+    || !isset($_SESSION['rol'])
+    || strcasecmp((string) $_SESSION['rol'], 'Cliente') !== 0
+) {
+    header('Location: ../visual_html/index.html');
+    exit;
+}
 
-// 1. Filtros que llegan por la URL
-$filtroMascota = isset($_GET['mascota']) ? (int) $_GET['mascota'] : 0;
-$filtroVet     = isset($_GET['veterinario']) ? (int) $_GET['veterinario'] : 0;
+$filtroMascota = filter_var($_GET['mascota'] ?? 0, FILTER_VALIDATE_INT);
+$filtroVet = filter_var($_GET['veterinario'] ?? 0, FILTER_VALIDATE_INT);
+$filtroMascota = $filtroMascota !== false && $filtroMascota > 0 ? $filtroMascota : 0;
+$filtroVet = $filtroVet !== false && $filtroVet > 0 ? $filtroVet : 0;
 $orden = (isset($_GET['fecha']) && $_GET['fecha'] === 'antiguas') ? 'ASC' : 'DESC';
 
-// 2. Opciones del filtro Mascota (solo las del cliente)
-$stmt = $conexion->prepare("SELECT idmascota, nombre FROM mascota WHERE Cliente_idCliente = ? ORDER BY nombre");
-$stmt->bind_param("i", $idCliente);
-$stmt->execute();
-$mascotas = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-$stmt->close();
+try {
+    require_once __DIR__ . '/conexion_bd.php';
 
-// 3. Opciones del filtro Veterinario
-$veterinarios = $conexion->query(
-    "SELECT v.idveterinario, u.nombre
-     FROM veterinario v
-     JOIN usuario u ON v.usuario_id_usuario = u.id_usuario
-     ORDER BY u.nombre"
-)->fetch_all(MYSQLI_ASSOC);
+    $consultaCliente = $conexion->prepare(
+        'SELECT idCliente FROM cliente WHERE usuario_id_usuario = ? LIMIT 1'
+    );
+    $idUsuario = (int) $_SESSION['id_usuario'];
+    $consultaCliente->bind_param('i', $idUsuario);
+    $consultaCliente->execute();
+    $cliente = $consultaCliente->get_result()->fetch_assoc();
+    $consultaCliente->close();
 
-// 4. Consulta del historial (la de tu script, con la fecha de la CITA)
-$sql = "SELECT 
-            c.fecha_hora AS fecha_cita,
-            m.nombre AS nombre_mascota,
-            m.peso,
-            raz.nombre_raza,
-            u_vet.nombre AS medico_tratante,
-            h.receta_cuidados,
-            h.vacunas_desparasitantes
-        FROM Historial_Medico h
-        JOIN cita c ON h.cita_idcita = c.idcita
-        JOIN mascota m ON c.mascota_idmascota = m.idmascota
-        JOIN raza raz ON m.raza_idraza = raz.idraza
-        JOIN veterinario v ON h.veterinario_idveterinario = v.idveterinario
-        JOIN usuario u_vet ON v.usuario_id_usuario = u_vet.id_usuario
-        WHERE m.Cliente_idCliente = ?";
+    if (!$cliente) {
+        http_response_code(403);
+        exit('Tu cuenta no tiene un perfil de cliente asociado.');
+    }
 
-$tipos  = "i";
-$params = [$idCliente];
+    $idCliente = (int) $cliente['idCliente'];
 
-if ($filtroMascota > 0) {
-    $sql .= " AND m.idmascota = ?";
-    $tipos .= "i";
-    $params[] = $filtroMascota;
+    $stmt = $conexion->prepare(
+        'SELECT idmascota, nombre
+         FROM mascota
+         WHERE Cliente_idCliente = ?
+         ORDER BY nombre'
+    );
+    $stmt->bind_param('i', $idCliente);
+    $stmt->execute();
+    $mascotas = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+
+    $veterinarios = $conexion->query(
+        'SELECT v.idveterinario, u.nombre
+         FROM veterinario v
+         JOIN usuario u ON v.usuario_id_usuario = u.id_usuario
+         ORDER BY u.nombre'
+    )->fetch_all(MYSQLI_ASSOC);
+
+    $sql = 'SELECT
+                c.fecha_hora AS fecha_cita,
+                m.nombre AS nombre_mascota,
+                m.peso,
+                raz.nombre_raza,
+                u_vet.nombre AS medico_tratante,
+                h.receta_cuidados,
+                h.vacunas_desparasitantes
+            FROM Historial_Medico h
+            JOIN cita c ON h.cita_idcita = c.idcita
+            JOIN mascota m ON c.mascota_idmascota = m.idmascota
+            JOIN raza raz ON m.raza_idraza = raz.idraza
+            JOIN veterinario v ON h.veterinario_idveterinario = v.idveterinario
+            JOIN usuario u_vet ON v.usuario_id_usuario = u_vet.id_usuario
+            WHERE m.Cliente_idCliente = ?';
+    $tipos = 'i';
+    $params = [$idCliente];
+
+    if ($filtroMascota > 0) {
+        $sql .= ' AND m.idmascota = ?';
+        $tipos .= 'i';
+        $params[] = $filtroMascota;
+    }
+    if ($filtroVet > 0) {
+        $sql .= ' AND h.veterinario_idveterinario = ?';
+        $tipos .= 'i';
+        $params[] = $filtroVet;
+    }
+
+    $sql .= " ORDER BY c.fecha_hora $orden";
+
+    $stmt = $conexion->prepare($sql);
+    $stmt->bind_param($tipos, ...$params);
+    $stmt->execute();
+    $historial = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $stmt->close();
+} catch (mysqli_sql_exception $error) {
+    error_log('Error al consultar el historial clínico: ' . $error->getMessage());
+    http_response_code(500);
+    exit('No se pudo cargar el historial clínico. Inténtalo más tarde.');
 }
-if ($filtroVet > 0) {
-    $sql .= " AND h.veterinario_idveterinario = ?";
-    $tipos .= "i";
-    $params[] = $filtroVet;
-}
-
-$sql .= " ORDER BY c.fecha_hora $orden";
-
-$stmt = $conexion->prepare($sql);
-$stmt->bind_param($tipos, ...$params);
-$stmt->execute();
-$historial = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-$stmt->close();
 ?>
 <!DOCTYPE html>
 <html lang="es">

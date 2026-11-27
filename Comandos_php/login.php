@@ -29,11 +29,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         $consulta = $conexion->prepare(
             'SELECT u.id_usuario, u.contrasena, r.nombre_rol,
                     (c.idCliente IS NOT NULL) AS es_cliente
-             FROM usuario u
-             LEFT JOIN rol r ON r.id_rol = u.rol_id_rol
-             LEFT JOIN cliente c ON c.usuario_id_usuario = u.id_usuario
-             WHERE TRIM(u.documento) = ?
-             LIMIT 1'
+            FROM usuario u
+            LEFT JOIN rol r ON r.id_rol = u.rol_id_rol
+            LEFT JOIN cliente c ON c.usuario_id_usuario = u.id_usuario
+            WHERE TRIM(u.documento) = ?
+            LIMIT 1'
         );
         $consulta->bind_param('s', $documento);
         $consulta->execute();
@@ -101,7 +101,7 @@ http_response_code($codigoEstado);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Problema al iniciar sesión - Help Pets</title>
-    <link rel="stylesheet" href="../estilos/inicio_sesion.css">
+    <link rel="stylesheet" href="./estilos/inicio_sesion.css">
 </head>
 <body>
     <header class="header-banner">

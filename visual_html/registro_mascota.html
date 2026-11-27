@@ -24,11 +24,10 @@
                 
                
                 <form action="../Comandos_php/guardar_mascota.php" method="POST">
-                    <input type="hidden" name="cliente" value="1">
                    
                     <div class="form-group">
                         <label for="nombre">Nombre:</label>
-                        <input type="text" id="nombre" name="nombre" placeholder="Nombre de la mascota" required>
+                        <input type="text" id="nombre" name="nombre" maxlength="45" placeholder="Nombre de la mascota" required>
                     </div>
                     <div class="form-group">
                         <label for="raza">Raza:</label>
@@ -74,7 +73,7 @@
                     
                     <div class="form-group">
                         <label for="descripcion">Descripción:</label>
-                        <textarea id="descripcion" name="descripcion" rows="3" placeholder="Descripción de la mascota" required></textarea>
+                        <textarea id="descripcion" name="descripcion" maxlength="45" rows="3" placeholder="Descripción de la mascota (máximo 45 caracteres)" required></textarea>
                     </div>
 
                   

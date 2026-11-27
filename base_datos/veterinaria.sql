@@ -1,4 +1,4 @@
-- 1. ESTRUCTURA Y CREACIÓN DE LA BASE DE DATOS
+-- 1. ESTRUCTURA Y CREACIÓN DE LA BASE DE DATOS
 DROP DATABASE IF EXISTS veterinaria;
 CREATE DATABASE IF NOT EXISTS veterinaria;
 USE veterinaria;
@@ -65,13 +65,13 @@ CREATE TABLE IF NOT EXISTS raza (
 CREATE TABLE IF NOT EXISTS mascota (
     idmascota INT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(45) NOT NULL,
-    raza VARCHAR(45) NOT NULL,
-    especie VARCHAR(45) NOT NULL,
     sexo VARCHAR(45) NOT NULL,
     peso DECIMAL(5,2) NOT NULL,
     observaciones VARCHAR(45) NOT NULL,
     datos_extra TEXT NULL,
+    raza_idraza INT NOT NULL,
     Cliente_idCliente INT NOT NULL,
+    CONSTRAINT fk_mascota_raza FOREIGN KEY (raza_idraza) REFERENCES raza(idraza),
     CONSTRAINT fk_mascota_cliente FOREIGN KEY (Cliente_idCliente) REFERENCES cliente(idCliente)
 );
 
@@ -147,13 +147,14 @@ INSERT INTO raza (idraza, nombre_raza, especie_idespecie) VALUES
 (1, 'Criollo', 1), 
 (2, 'Siamés', 2), 
 (3, 'Persa', 2),
-(4, 'Labrador', 1);
+(4, 'Labrador', 1),
+(5, 'Poodle', 1);
 
 -- 2.5 Mascotas
-INSERT INTO mascota (nombre, sexo, observaciones, raza_idraza, Cliente_idCliente) VALUES
-('Michi', 'Hembra', 'Saludable', 2, 1),
-('Luna', 'Hembra', 'Tranquila', 3, 2),
-('Simba', 'Macho', 'Buen estado', 1, 3);
+INSERT INTO mascota (nombre, sexo, observaciones, peso, datos_extra, raza_idraza, Cliente_idCliente) VALUES
+('Michi', 'Hembra', 'Saludable', 4.20, NULL, 2, 1),
+('Luna', 'Hembra', 'Tranquila', 5.10, NULL, 3, 2),
+('Simba', 'Macho', 'Buen estado', 12.50, NULL, 1, 3);
 
 -- 2.6 Horarios Disponibles
 INSERT INTO disponibilidad_horarios (fecha_hora, disponible) VALUES
@@ -234,7 +235,7 @@ DELIMITER //
 DROP PROCEDURE IF EXISTS sp_solicitar_cita //
 CREATE PROCEDURE sp_solicitar_cita(
     IN p_id_mascota INT,
-    IN p_tipo_servicio ENUM('medico', 'peluqueria'),
+    IN p_tipo_servicio VARCHAR(20),
     IN p_fecha_hora DATETIME
 )
 BEGIN
@@ -352,7 +353,3 @@ JOIN veterinario v ON h.veterinario_idveterinario = v.idveterinario
 JOIN usuario u_vet ON v.usuario_id_usuario = u_vet.id_usuario
 WHERE m.idmascota = 1
 ORDER BY h.fecha_hora DESC;
-
-ALTER TABLE mascota ADD COLUMN datos_extra TEXT NULL;
-
-ALTER TABLE mascota ADD COLUMN peso DECIMAL(5,2) NULL;
